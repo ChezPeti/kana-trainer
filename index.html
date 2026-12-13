@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kana-Vokabeltrainer</title>
+<meta name="claude:search" content="Ein Karteikarten-Trainer für japanische Grundvokabeln in Hiragana und Katakana. Ein Wort erscheint groß mit einem Countdown von drei bis fünf Sekunden, danach werden Romaji und deutsche Übersetzung aufgedeckt, und man bewertet, ob man es wusste. Flashcards mit Lernboxen, Filter nach Schrift und Fortschrittsanzeige, gestaltet mit tiefblauer Karte und rotem Stempel-Akzent.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="theme-color" content="#1b2840">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Kana">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f7f6f2,#0e121b);
+--ink:light-dark(#18202e,#eef0f4);
+--soft:light-dark(#5b6474,#a3abba);
+--card:light-dark(#1b2840,#1a2438);
+--cardink:#f4f1ea;
+--red:#e5432f;
+--sakura:light-dark(#f6dcd7,#4a2a2c);
+--line:light-dark(#dcd9d0,#273148);
+--chip:light-dark(#ffffff,#161d2c);
+--ok:#2f8f6a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Zen Maru Gothic","Hiragino Maru Gothic ProN","Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+main{max-width:980px;margin:0 auto;padding:clamp(14px,3vw,32px) max(16px,4vw) 40px}
+header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
+h1{font-size:clamp(26px,4vw,38px);line-height:1.05;margin:0;font-weight:700;display:flex;align-items:center;gap:12px}
+.hanko{display:inline-grid;place-items:center;width:1.25em;height:1.25em;background:var(--red);color:#fff;border-radius:8px;font-size:.8em;transform:rotate(-6deg)}
+.stats{color:var(--soft);font-size:15px}
+.stats b{color:var(--ink)}
+.ctrl{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px}
+.seg{display:flex;background:var(--chip);border:1px solid var(--line);border-radius:12px;padding:3px}
+.seg button{border:0;background:none;color:var(--ink);font:inherit;font-size:15px;padding:0 14px;min-height:40px;border-radius:9px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+select{font:inherit;font-size:16px;color:var(--ink);background:var(--chip);border:1px solid var(--line);border-radius:12px;padding:0 12px;min-height:46px}
+label.tog{display:flex;align-items:center;gap:8px;font-size:15px;background:var(--chip);border:1px solid var(--line);border-radius:12px;padding:0 14px;min-height:46px;cursor:pointer}
+label.tog input{width:18px;height:18px;accent-color:var(--red)}
+button:focus-visible,select:focus-visible,label.tog:focus-within{outline:3px solid var(--red);outline-offset:2px}
+#card{position:relative;background:var(--card);color:var(--cardink);border-radius:24px;min-height:min(58vh,520px);display:grid;grid-template-rows:auto 1fr auto;padding:clamp(16px,3vw,28px);overflow:hidden;box-shadow:0 18px 40px -24px #0b1220}
+#card::after{content:"";position:absolute;right:-60px;bottom:-60px;width:220px;height:220px;border-radius:50%;background:var(--red);opacity:.13}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;position:relative;z-index:1}
+.tag{font-size:14px;padding:4px 12px;border-radius:99px;background:#ffffff1a;color:#e7e3da}
+.ring{position:relative;width:64px;height:64px;flex:none}
+.ring svg{width:64px;height:64px;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:6}
+.ring .bgc{stroke:#ffffff22}
+.ring .fg{stroke:var(--red);stroke-linecap:round}
+.ring span{position:absolute;inset:0;display:grid;place-items:center;font-size:22px;font-weight:700}
+.mid{display:grid;place-items:center;text-align:center;position:relative;z-index:1;padding:12px 0}
+#kana{font-size:clamp(56px,13vw,132px);line-height:1.1;font-weight:700;letter-spacing:.04em;word-break:keep-all;overflow-wrap:anywhere}
+#ans{min-height:110px;margin-top:10px;transition:opacity .25s}
+#ans.hide{opacity:0;visibility:hidden}
+#romaji{font-size:clamp(24px,4.5vw,38px);color:#ffb3a7;font-weight:500}
+#de{font-size:clamp(20px,3.5vw,28px);margin-top:2px}
+.bar{height:6px;background:#ffffff1f;border-radius:99px;overflow:hidden;position:relative;z-index:1}
+.bar i{display:block;height:100%;width:100%;background:var(--red);transform-origin:left}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.acts button{flex:1 1 150px;font:inherit;font-size:17px;font-weight:700;min-height:56px;border-radius:14px;border:2px solid var(--line);background:var(--chip);color:var(--ink);cursor:pointer}
+.acts button:disabled{opacity:.4;cursor:default}
+#bYes{background:var(--ok);border-color:var(--ok);color:#fff}
+#bNo{background:var(--red);border-color:var(--red);color:#fff}
+#bStart{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.keys{font-size:13px;color:var(--soft);margin-top:8px}
+kbd{font:inherit;border:1px solid var(--line);border-radius:5px;padding:0 5px;background:var(--chip)}
+section{margin-top:28px}
+h2{font-size:20px;margin:0 0 10px}
+.boxes{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.box{background:var(--chip);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.box b{display:block;font-size:26px;line-height:1.1}
+.box small{font-size:13px;color:var(--soft)}
+.box .m{height:5px;border-radius:9px;background:var(--line);margin-top:8px;overflow:hidden}
+.box .m i{display:block;height:100%;background:var(--red)}
+.box:last-child .m i{background:var(--ok)}
+.foot{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-top:14px;color:var(--soft);font-size:14px}
+.foot button{font:inherit;font-size:14px;min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--chip);color:var(--ink);cursor:pointer}
+#confirm{display:none;gap:8px;align-items:center}
+#confirm.on{display:flex}
+#bSpeak{position:relative;z-index:1;font:inherit;font-size:14px;background:#ffffff1a;color:#e7e3da;border:0;border-radius:99px;min-height:36px;padding:0 14px;cursor:pointer;margin-top:10px}
+@media(max-width:560px){.boxes{grid-template-columns:repeat(3,minmax(0,1fr))}#card{min-height:420px}}
+@media(prefers-reduced-motion:reduce){#ans{transition:none}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1><span class="hanko">あ</span>Kana-Vokabeltrainer</h1>
+  <div class="stats" id="stats">Heute: <b>0</b> Karten</div>
+</header>
+
+<div class="ctrl">
+  <div class="seg" role="group" aria-label="Schrift">
+    <button id="fH" data-f="h" aria-pressed="false">Hiragana</button>
+    <button id="fK" data-f="k" aria-pressed="false">Katakana</button>
+    <button id="fB" data-f="b" aria-pressed="true">Beide</button>
+  </div>
+  <select id="speed" aria-label="Anzeigedauer">
+    <option value="0">Dauer: 3–5 s (je nach Länge)</option>
+    <option value="1">Entspannt: 4–6 s</option>
+    <option value="-1">Schnell: 2–4 s</option>
+  </select>
+  <label class="tog"><input type="checkbox" id="auto"> Automatisch weiter</label>
+</div>
+
+<div id="card" aria-live="polite">
+  <div class="top">
+    <span class="tag" id="tag">Bereit</span>
+    <div class="ring"><svg viewBox="0 0 64 64"><circle class="bgc" cx="32" cy="32" r="28"/><circle class="fg" id="arc" cx="32" cy="32" r="28" stroke-dasharray="175.9" stroke-dashoffset="0"/></svg><span id="sec">–</span></div>
+  </div>
+  <div class="mid">
+    <div>
+      <div id="kana" lang="ja">はじめよう</div>
+      <div id="ans" class="hide">
+        <div id="romaji">hajimeyō</div>
+        <div id="de">Los geht’s!</div>
+        <button id="bSpeak" type="button">Anhören</button>
+      </div>
+    </div>
+  </div>
+  <div class="bar"><i id="barI"></i></div>
+</div>
+
+<div class="acts">
+  <button id="bStart">Start</button>
+  <button id="bNo" disabled>Noch nicht gewusst</button>
+  <button id="bAgain" disabled>Nochmal zeigen</button>
+  <button id="bYes" disabled>Gewusst</button>
+</div>
+<div class="keys">Tastatur: <kbd>Leertaste</kbd> Start / weiter · <kbd>←</kbd> noch nicht · <kbd>→</kbd> gewusst · <kbd>R</kbd> nochmal</div>
+
+<section>
+  <h2>Dein Lernstand</h2>
+  <div class="boxes" id="boxes"></div>
+  <div class="foot">
+    <span id="poolInfo"></span>
+    <span>
+      <button id="bReset">Fortschritt zurücksetzen</button>
+      <span id="confirm">Wirklich alles löschen? <button id="bResetYes">Ja, löschen</button><button id="bResetNo">Abbrechen</button></span>
+    </span>
+  </div>
+</section>
+</main>
+
+<script>
+{
+const RAW_H=`ねこ|neko|Katze
+いぬ|inu|Hund
+とり|tori|Vogel
+さかな|sakana|Fisch
+うま|uma|Pferd
+うし|ushi|Rind, Kuh
+みず|mizu|Wasser
+おちゃ|ocha|grüner Tee
+ごはん|gohan|Reis; Mahlzeit
+たまご|tamago|Ei
+にく|niku|Fleisch
+やさい|yasai|Gemüse
+くだもの|kudamono|Obst
+りんご|ringo|Apfel
+みかん|mikan|Mandarine
+いちご|ichigo|Erdbeere
+すし|sushi|Sushi
+そば|soba|Buchweizennudeln
+おにぎり|onigiri|Reisbällchen
+やま|yama|Berg
+かわ|kawa|Fluss
+うみ|umi|Meer
+そら|sora|Himmel
+あめ|ame|Regen
+ゆき|yuki|Schnee
+かぜ|kaze|Wind
+はな|hana|Blume
+き|ki|Baum
+もり|mori|Wald
+つき|tsuki|Mond
+ほし|hoshi|Stern
+たいよう|taiyō|Sonne
+いえ|ie|Haus
+へや|heya|Zimmer
+まど|mado|Fenster
+つくえ|tsukue|Schreibtisch
+いす|isu|Stuhl
+ほん|hon|Buch
+かみ|kami|Papier
+えんぴつ|enpitsu|Bleistift
+かばん|kaban|Tasche
+くつ|kutsu|Schuhe
+ふく|fuku|Kleidung
+ぼうし|bōshi|Hut, Mütze
+かさ|kasa|Regenschirm
+とけい|tokei|Uhr
+でんわ|denwa|Telefon
+くるま|kuruma|Auto
+でんしゃ|densha|Zug
+えき|eki|Bahnhof
+みち|michi|Weg, Straße
+みせ|mise|Laden, Geschäft
+がっこう|gakkō|Schule
+せんせい|sensei|Lehrer/in
+がくせい|gakusei|Student/in
+ともだち|tomodachi|Freund/in
+かぞく|kazoku|Familie
+ちち|chichi|(mein) Vater
+はは|haha|(meine) Mutter
+あに|ani|(mein) älterer Bruder
+あね|ane|(meine) ältere Schwester
+こども|kodomo|Kind
+ひと|hito|Mensch, Person
+おとこ|otoko|Mann
+おんな|onna|Frau
+なまえ|namae|Name
+あたま|atama|Kopf
+め|me|Auge
+みみ|mimi|Ohr
+くち|kuchi|Mund
+て|te|Hand
+あし|ashi|Fuß, Bein
+からだ|karada|Körper
+いち|ichi|eins
+に|ni|zwei
+さん|san|drei
+よん|yon|vier
+ご|go|fünf
+ろく|roku|sechs
+なな|nana|sieben
+はち|hachi|acht
+きゅう|kyū|neun
+じゅう|jū|zehn
+ひゃく|hyaku|hundert
+きょう|kyō|heute
+あした|ashita|morgen
+きのう|kinō|gestern
+あさ|asa|Morgen (Tageszeit)
+ひる|hiru|Mittag
+よる|yoru|Abend, Nacht
+いま|ima|jetzt
+じかん|jikan|Zeit
+はる|haru|Frühling
+なつ|natsu|Sommer
+あき|aki|Herbst
+ふゆ|fuyu|Winter
+あか|aka|Rot
+あお|ao|Blau
+しろ|shiro|Weiß
+くろ|kuro|Schwarz
+おおきい|ōkii|groß
+ちいさい|chiisai|klein
+あつい|atsui|heiß
+さむい|samui|kalt (Wetter)
+あたらしい|atarashii|neu
+ふるい|furui|alt (Dinge)
+たかい|takai|hoch; teuer
+やすい|yasui|billig
+おいしい|oishii|lecker
+かわいい|kawaii|niedlich
+いい|ii|gut
+わるい|warui|schlecht
+はやい|hayai|schnell; früh
+たのしい|tanoshii|lustig, macht Spaß
+むずかしい|muzukashii|schwierig
+やさしい|yasashii|leicht; freundlich
+たべる|taberu|essen
+のむ|nomu|trinken
+いく|iku|gehen
+くる|kuru|kommen
+みる|miru|sehen
+きく|kiku|hören; fragen
+はなす|hanasu|sprechen
+よむ|yomu|lesen
+かく|kaku|schreiben
+する|suru|machen, tun
+ねる|neru|schlafen
+おきる|okiru|aufstehen
+かう|kau|kaufen
+わかる|wakaru|verstehen
+まつ|matsu|warten
+あう|au|treffen
+すき|suki|mögen; Lieblings-
+きらい|kirai|nicht mögen
+げんき|genki|gesund, munter
+しずか|shizuka|ruhig, leise
+きれい|kirei|schön; sauber
+はい|hai|ja
+いいえ|iie|nein
+ありがとう|arigatō|danke
+すみません|sumimasen|Entschuldigung
+おはよう|ohayō|Guten Morgen
+こんにちは|konnichiwa|Guten Tag
+こんばんは|konbanwa|Guten Abend
+さようなら|sayōnara|Auf Wiedersehen
+おやすみ|oyasumi|Gute Nacht
+いただきます|itadakimasu|Guten Appetit (vor dem Essen)
+ごちそうさま|gochisōsama|Danke für das Essen
+どうぞ|dōzo|bitte (beim Anbieten)
+ください|kudasai|bitte (geben Sie mir)
+わたし|watashi|ich
+あなた|anata|du, Sie
+だれ|dare|wer
+なに|nani|was
+どこ|doko|wo
+いつ|itsu|wann
+いくら|ikura|wie viel (kostet es)
+これ|kore|dies (hier)
+それ|sore|das (da)
+あれ|are|das (dort drüben)
+ここ|koko|hier
+そこ|soko|da
+あそこ|asoko|dort drüben
+みぎ|migi|rechts
+ひだり|hidari|links
+うえ|ue|oben
+した|shita|unten
+まえ|mae|vorne, vor
+うしろ|ushiro|hinten
+なか|naka|innen, drinnen
+そと|soto|draußen
+おかね|okane|Geld
+しごと|shigoto|Arbeit
+やすみ|yasumi|Pause; Urlaub
+びょういん|byōin|Krankenhaus
+くすり|kusuri|Medizin
+てがみ|tegami|Brief
+しゃしん|shashin|Foto
+えいが|eiga|Film
+おんがく|ongaku|Musik
+うた|uta|Lied
+にほん|nihon|Japan
+にほんご|nihongo|Japanisch (Sprache)
+ことば|kotoba|Wort; Sprache
+いろ|iro|Farbe
+てんき|tenki|Wetter
+ゆうびんきょく|yūbinkyoku|Postamt
+おふろ|ofuro|Bad (Badewanne)
+ひらがな|hiragana|Hiragana-Schrift`;
+
+const RAW_K=`コーヒー|kōhī|Kaffee
+パン|pan|Brot
+ミルク|miruku|Milch
+ジュース|jūsu|Saft
+ビール|bīru|Bier
+ワイン|wain|Wein
+ケーキ|kēki|Kuchen
+チョコレート|chokorēto|Schokolade
+アイスクリーム|aisukurīmu|Eiscreme
+バナナ|banana|Banane
+トマト|tomato|Tomate
+レモン|remon|Zitrone
+ラーメン|rāmen|Ramen (Nudelsuppe)
+カレー|karē|Curry
+ピザ|piza|Pizza
+サラダ|sarada|Salat
+スープ|sūpu|Suppe
+チーズ|chīzu|Käse
+バター|batā|Butter
+サンドイッチ|sandoitchi|Sandwich
+クッキー|kukkī|Keks
+ハンバーガー|hanbāgā|Hamburger
+レストラン|resutoran|Restaurant
+ホテル|hoteru|Hotel
+デパート|depāto|Kaufhaus
+コンビニ|konbini|Mini-Supermarkt
+スーパー|sūpā|Supermarkt
+トイレ|toire|Toilette
+エレベーター|erebētā|Aufzug
+タクシー|takushī|Taxi
+バス|basu|Bus
+ホーム|hōmu|Bahnsteig
+チケット|chiketto|Ticket, Fahrkarte
+パスポート|pasupōto|Reisepass
+テレビ|terebi|Fernseher
+ラジオ|rajio|Radio
+カメラ|kamera|Kamera
+パソコン|pasokon|Computer (PC)
+スマホ|sumaho|Smartphone
+インターネット|intānetto|Internet
+メール|mēru|E-Mail
+ペン|pen|Stift
+ボールペン|bōrupen|Kugelschreiber
+ノート|nōto|Notizheft
+カレンダー|karendā|Kalender
+カード|kādo|Karte
+テーブル|tēburu|Tisch
+ベッド|beddo|Bett
+ソファ|sofa|Sofa
+ドア|doa|Tür
+シャワー|shawā|Dusche
+タオル|taoru|Handtuch
+キッチン|kitchin|Küche
+エアコン|eakon|Klimaanlage
+アパート|apāto|Wohnung
+ビル|biru|Hochhaus, Gebäude
+シャツ|shatsu|Hemd
+ズボン|zubon|Hose
+スカート|sukāto|Rock
+コート|kōto|Mantel
+ネクタイ|nekutai|Krawatte
+メガネ|megane|Brille
+メニュー|menyū|Speisekarte
+ナイフ|naifu|Messer
+フォーク|fōku|Gabel
+スプーン|supūn|Löffel
+グラス|gurasu|Glas (Trinkglas)
+コップ|koppu|Becher
+ドイツ|doitsu|Deutschland
+アメリカ|amerika|Amerika
+フランス|furansu|Frankreich
+イギリス|igirisu|England
+スイス|suisu|Schweiz
+オーストリア|ōsutoria|Österreich
+ヨーロッパ|yōroppa|Europa
+ベルリン|berurin|Berlin
+サッカー|sakkā|Fußball
+テニス|tenisu|Tennis
+スキー|sukī|Skifahren
+ジム|jimu|Fitnessstudio
+ゲーム|gēmu|(Video-)Spiel
+ピアノ|piano|Klavier
+ギター|gitā|Gitarre
+アニメ|anime|Anime
+マンガ|manga|Manga, Comic
+ニュース|nyūsu|Nachrichten
+クラス|kurasu|Klasse
+テスト|tesuto|Test, Prüfung
+アルバイト|arubaito|Nebenjob
+パーティー|pātī|Party
+プレゼント|purezento|Geschenk
+ドライブ|doraibu|Autofahrt
+ペット|petto|Haustier
+パンダ|panda|Panda
+ライオン|raion|Löwe
+ペンギン|pengin|Pinguin
+コアラ|koara|Koala
+ゼロ|zero|null
+ポケット|poketto|Tasche (an Kleidung)
+ボタン|botan|Knopf
+セーター|sētā|Pullover
+ページ|pēji|Seite
+ポスト|posuto|Briefkasten
+スリッパ|surippa|Hausschuhe
+ハンカチ|hankachi|Taschentuch
+プール|pūru|Schwimmbad
+ストーブ|sutōbu|Heizofen
+カタカナ|katakana|Katakana-Schrift`;
+
+const parse=(raw,t)=>raw.trim().split('\n').map(l=>{const [k,r,d]=l.split('|');return {k,r,d,t}});
+const WORDS=[...parse(RAW_H,'h'),...parse(RAW_K,'k')];
+const KEY='kanaTrainer.v1';
+const BOXN=['Neu','Box 1','Box 2','Box 3','Sicher'];
+const WEIGHT=[5,4,2,1,0.3];
+
+let S={box:{},filter:'b',speed:0,auto:false,day:'',today:0,todayOk:0};
+try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const localDay=()=>{const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
+if(S.day!==localDay()){S.day=localDay();S.today=0;S.todayOk=0;save()}
+
+const $=id=>document.getElementById(id);
+const el={kana:$('kana'),romaji:$('romaji'),de:$('de'),ans:$('ans'),tag:$('tag'),sec:$('sec'),arc:$('arc'),bar:$('barI'),
+  start:$('bStart'),yes:$('bYes'),no:$('bNo'),again:$('bAgain'),speak:$('bSpeak')};
+const CIRC=175.9;
+
+let cur=null,recent=[],raf=0,autoT=0,phase='idle';
+
+const pool=()=>WORDS.filter(w=>S.filter==='b'||w.t===S.filter);
+const units=s=>s.replace(/[ゃゅょャュョァィゥェォぁぃぅぇぉ]/g,'').length;
+const dur=w=>{const n=units(w.k);const base=n<=2?3:n<=4?4:5;return Math.max(2,base+Number(S.speed))};
+
+function pick(){
+  const p=pool().filter(w=>!recent.includes(w.k));
+  const ws=p.map(w=>WEIGHT[S.box[w.k]??0]);
+  let r=Math.random()*ws.reduce((a,b)=>a+b,0);
+  for(let i=0;i<p.length;i++){r-=ws[i];if(r<=0)return p[i]}
+  return p[p.length-1];
+}
+
+function show(w){
+  cancelAnimationFrame(raf);clearTimeout(autoT);
+  cur=w;phase='count';
+  el.kana.textContent=w.k;
+  el.romaji.textContent=w.r;el.de.textContent=w.d;
+  el.ans.classList.add('hide');
+  const b=S.box[w.k];
+  el.tag.textContent=(w.t==='h'?'Hiragana':'Katakana')+' · '+(b==null?'neu':BOXN[b]);
+  el.yes.disabled=el.no.disabled=el.again.disabled=true;
+  el.start.textContent='Überspringen';
+  const T=dur(w)*1000,t0=performance.now();
+  const tick=now=>{
+    const left=Math.max(0,T-(now-t0)),f=left/T;
+    el.sec.textContent=Math.ceil(left/1000)||0;
+    el.arc.setAttribute('stroke-dashoffset',String(CIRC*(1-f)));
+    el.bar.style.transform='scaleX('+f+')';
+    if(left>0)raf=requestAnimationFrame(tick);else reveal();
+  };
+  raf=requestAnimationFrame(tick);
+}
+
+function reveal(){
+  phase='shown';
+  el.sec.textContent='✓';
+  el.ans.classList.remove('hide');
+  el.yes.disabled=el.no.disabled=el.again.disabled=false;
+  el.start.textContent='Weiter';
+  if(S.auto)autoT=setTimeout(next,3500);
+}
+
+function next(){
+  if(cur){recent.push(cur.k);if(recent.length>Math.min(6,pool().length-1))recent.shift()}
+  show(pick());
+}
+
+function rate(ok){
+  if(phase!=='shown'||!cur)return;
+  const b=S.box[cur.k]??0;
+  S.box[cur.k]=ok?Math.min(4,b+1):0;
+  S.today++;if(ok)S.todayOk++;
+  save();render();next();
+}
+
+function render(){
+  const p=pool(),cnt=[0,0,0,0,0];
+  p.forEach(w=>cnt[S.box[w.k]??0]++);
+  $('boxes').innerHTML=cnt.map((c,i)=>`<div class="box"><b>${c}</b><small>${BOXN[i]}</small><div class="m"><i style="width:${p.length?c/p.length*100:0}%"></i></div></div>`).join('');
+  const pct=S.today?Math.round(S.todayOk/S.today*100):0;
+  $('stats').innerHTML=`Heute: <b>${S.today}</b> Karten${S.today?` · <b>${pct}%</b> gewusst`:''}`;
+  $('poolInfo').textContent=`${p.length} Wörter in der Auswahl (${WORDS.filter(w=>w.t==='h').length} Hiragana, ${WORDS.filter(w=>w.t==='k').length} Katakana). Fortschritt bleibt in diesem Browser gespeichert.`;
+  document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.f===S.filter)));
+  $('speed').value=String(S.speed);$('auto').checked=!!S.auto;
+}
+
+el.start.onclick=()=>{phase==='count'?reveal():next()};
+el.yes.onclick=()=>rate(true);
+el.no.onclick=()=>rate(false);
+el.again.onclick=()=>{if(cur)show(cur)};
+document.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{S.filter=b.dataset.f;recent=[];save();render();if(phase!=='idle')next()});
+$('speed').onchange=e=>{S.speed=Number(e.target.value);save()};
+$('auto').onchange=e=>{S.auto=e.target.checked;save();if(S.auto&&phase==='shown'){clearTimeout(autoT);autoT=setTimeout(next,3500)}else clearTimeout(autoT)};
+$('bReset').onclick=()=>{$('bReset').style.display='none';$('confirm').classList.add('on')};
+$('bResetNo').onclick=()=>{$('bReset').style.display='';$('confirm').classList.remove('on')};
+$('bResetYes').onclick=()=>{S.box={};S.today=0;S.todayOk=0;save();render();$('bResetNo').onclick()};
+
+const jaVoice=()=>('speechSynthesis' in window)?speechSynthesis.getVoices().find(v=>/^ja/i.test(v.lang)):null;
+if(!('speechSynthesis' in window))el.speak.style.display='none';
+el.speak.onclick=()=>{try{if(!cur)return;const u=new SpeechSynthesisUtterance(cur.k);u.lang='ja-JP';const v=jaVoice();if(v)u.voice=v;u.rate=.85;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}};
+
+document.addEventListener('keydown',e=>{
+  if(e.target.tagName==='SELECT'||e.target.tagName==='INPUT')return;
+  if(e.key===' '||e.key==='Enter'){e.preventDefault();el.start.click()}
+  else if(e.key==='ArrowRight')rate(true);
+  else if(e.key==='ArrowLeft')rate(false);
+  else if(e.key==='r'||e.key==='R'){if(phase==='shown')show(cur)}
+});
+
+render();
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
